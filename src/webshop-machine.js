@@ -11,6 +11,18 @@ function addProductToItems(context, event) {
   return items;
 }
 
+function addToWishlist(context, event) {
+  const wishlistItems = [...(context.wishlistItems || [])];
+  if (!wishlistItems.some((i) => i.id === event.id)) {
+    wishlistItems.push({ id: event.id });
+  }
+  return wishlistItems;
+}
+
+function removeFromWishlist(context, event) {
+  return (context.wishlistItems || []).filter((i) => i.id !== event.id);
+}
+
 const mockPayApi = fromPromise(async ({ input }) => {
   await new Promise((r) => setTimeout(r, 50));
   if (input.forceError) {
@@ -23,6 +35,7 @@ export const webshopMachine = createMachine({
   id: 'webshop',
   context: {
     items: [],
+    wishlistItems: [],
     payError: null,
   },
   initial: 'browse',
@@ -49,8 +62,34 @@ export const webshopMachine = createMachine({
         },
       },
     },
-    // UNREACHABLE: No transition from any state leads here
-    wishlist: {},
+    // UNREACHABLE: No event from browse/basket/checkout leads here - has logic but orphaned
+    wishlist: {
+      initial: 'viewing',
+      states: {
+        viewing: {
+          on: {
+            'add.to.wishlist': {
+              actions: assign({
+                wishlistItems: ({ context, event }) =>
+                  addToWishlist(context, event),
+              }),
+            },
+            'remove.from.wishlist': {
+              actions: assign({
+                wishlistItems: ({ context, event }) =>
+                  removeFromWishlist(context, event),
+              }),
+            },
+            'move.to.basket': 'confirming',
+          },
+        },
+        confirming: {
+          on: {
+            back: 'viewing',
+          },
+        },
+      },
+    },
     checkout: {
       initial: 'address',
       states: {
