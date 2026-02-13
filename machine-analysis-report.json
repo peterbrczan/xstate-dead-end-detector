@@ -1,12 +1,12 @@
 {
   "unreachable": [
-    "webshop.wishlist",
-    "webshop.wishlist.viewing",
-    "webshop.wishlist.confirming"
+    "webshop.main.wishlist",
+    "webshop.main.wishlist.viewing",
+    "webshop.main.wishlist.confirming"
   ],
   "statesWithListenersButNoIncoming": [
     {
-      "id": "webshop.wishlist.viewing",
+      "id": "webshop.main.wishlist.viewing",
       "listenedEvents": [
         "add.to.wishlist",
         "remove.from.wishlist",
@@ -14,101 +14,118 @@
       ]
     },
     {
-      "id": "webshop.wishlist.confirming",
+      "id": "webshop.main.wishlist.confirming",
       "listenedEvents": [
         "back"
       ]
     }
   ],
   "deadEnds": [
-    "webshop.checkout.stuck"
+    "webshop",
+    "webshop.main.checkout.stuck"
   ],
   "nested": [
     {
-      "id": "webshop.browse",
+      "id": "webshop.main",
       "depth": 2
     },
     {
-      "id": "webshop.basket",
+      "id": "webshop.main.browse",
+      "depth": 3
+    },
+    {
+      "id": "webshop.main.basket",
+      "depth": 3
+    },
+    {
+      "id": "webshop.main.wishlist",
+      "depth": 3
+    },
+    {
+      "id": "webshop.main.wishlist.viewing",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.wishlist.confirming",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.checkout",
+      "depth": 3
+    },
+    {
+      "id": "webshop.main.checkout.address",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.checkout.review",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.checkout.payment",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.checkout.processing",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.checkout.success",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.checkout.error",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.checkout.goodbye",
+      "depth": 4
+    },
+    {
+      "id": "webshop.main.checkout.stuck",
+      "depth": 4
+    },
+    {
+      "id": "webshop.sessionTimer",
       "depth": 2
     },
     {
-      "id": "webshop.wishlist",
-      "depth": 2
-    },
-    {
-      "id": "webshop.wishlist.viewing",
-      "depth": 3
-    },
-    {
-      "id": "webshop.wishlist.confirming",
-      "depth": 3
-    },
-    {
-      "id": "webshop.checkout",
-      "depth": 2
-    },
-    {
-      "id": "webshop.checkout.address",
-      "depth": 3
-    },
-    {
-      "id": "webshop.checkout.review",
-      "depth": 3
-    },
-    {
-      "id": "webshop.checkout.payment",
-      "depth": 3
-    },
-    {
-      "id": "webshop.checkout.processing",
-      "depth": 3
-    },
-    {
-      "id": "webshop.checkout.success",
-      "depth": 3
-    },
-    {
-      "id": "webshop.checkout.error",
-      "depth": 3
-    },
-    {
-      "id": "webshop.checkout.goodbye",
-      "depth": 3
-    },
-    {
-      "id": "webshop.checkout.stuck",
+      "id": "webshop.sessionTimer.running",
       "depth": 3
     }
   ],
   "cycles": [
     [
-      "webshop.browse",
-      "webshop.browse"
+      "webshop.main.browse",
+      "webshop.main.browse"
     ],
     [
-      "webshop.browse",
-      "webshop.basket",
-      "webshop.browse"
+      "webshop.main.browse",
+      "webshop.main.basket",
+      "webshop.main.browse"
     ],
     [
-      "webshop.wishlist.viewing",
-      "webshop.wishlist.viewing"
+      "webshop.main.wishlist.viewing",
+      "webshop.main.wishlist.viewing"
     ],
     [
-      "webshop.wishlist.viewing",
-      "webshop.wishlist.confirming",
-      "webshop.wishlist.viewing"
+      "webshop.main.wishlist.viewing",
+      "webshop.main.wishlist.confirming",
+      "webshop.main.wishlist.viewing"
     ],
     [
-      "webshop.checkout.processing",
-      "webshop.checkout.error",
-      "webshop.checkout.processing"
+      "webshop.main.checkout.processing",
+      "webshop.main.checkout.error",
+      "webshop.main.checkout.processing"
     ],
     [
-      "webshop.checkout.address",
-      "webshop.checkout.review",
-      "webshop.checkout.address"
+      "webshop.main.checkout.address",
+      "webshop.main.checkout.review",
+      "webshop.main.checkout.address"
+    ],
+    [
+      "webshop.sessionTimer.running",
+      "webshop.sessionTimer.running"
     ]
   ]
 }

@@ -34,11 +34,11 @@ console.log('After pay (processing):', webshopActor.getSnapshot().value);
 
 webshopActor.subscribe({
   next(snapshot) {
-    if (snapshot.matches({ checkout: 'success' })) {
+    if (snapshot.matches({ main: { checkout: 'success' } })) {
       console.log('API success, in success state');
       webshopActor.send({ type: 'done' });
     }
-    if (snapshot.matches({ checkout: 'goodbye' })) {
+    if (snapshot.matches({ main: { checkout: 'goodbye' } })) {
       console.log('Goodbye!', snapshot.value);
     }
   },

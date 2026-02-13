@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { createActor } from 'xstate';
+import { getInitialSnapshot } from 'xstate';
 import { getStateNodes, toDirectedGraph } from 'xstate/graph';
 
 // --- Graph helpers ---
@@ -38,7 +38,7 @@ function buildGraphContext(machine) {
 }
 
 function getInitialStateIds(machine, rootId) {
-  const snapshot = createActor(machine).start().getSnapshot();
+  const snapshot = getInitialSnapshot(machine);
   return flattenStateValueToIds(snapshot.value, rootId);
 }
 

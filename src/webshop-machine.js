@@ -1,4 +1,4 @@
-import { createMachine, assign, fromPromise } from 'xstate';
+import { createMachine, assign, fromPromise, fromCallback } from 'xstate';
 
 function addProductToItems(context, event) {
   const items = [...(context.items || [])];
@@ -31,15 +31,24 @@ const mockPayApi = fromPromise(async ({ input }) => {
   return { orderId: `order-${Date.now()}` };
 });
 
+const sessionTickActor = fromCallback(({ sendBack }) => {
+  const id = setInterval(() => sendBack({ type: 'TICK' }), 1000);
+  return () => clearInterval(id);
+});
+
 export const webshopMachine = createMachine({
   id: 'webshop',
   context: {
     items: [],
     wishlistItems: [],
     payError: null,
+    sessionSeconds: 0,
   },
-  initial: 'browse',
+  type: 'parallel',
   states: {
+    main: {
+      initial: 'browse',
+      states: {
     browse: {
       on: {
         'add.product': {
@@ -147,4 +156,22 @@ export const webshopMachine = createMachine({
       },
     },
   },
+  },
+  sessionTimer: {
+      initial: 'running',
+      states: {
+        running: {
+          invoke: { src: sessionTickActor },
+          on: {
+            TICK: {
+              actions: assign({
+                sessionSeconds: ({ context }) =>
+                  (context.sessionSeconds ?? 0) + 1,
+              }),
+            },
+          },
+        },
+      },
+    },
+  }
 });
