@@ -1,0 +1,80 @@
+{
+  "unreachable": [
+    "webshop.wishlist"
+  ],
+  "deadEnds": [
+    "webshop.wishlist",
+    "webshop.checkout.stuck"
+  ],
+  "nested": [
+    {
+      "id": "webshop.browse",
+      "depth": 2
+    },
+    {
+      "id": "webshop.basket",
+      "depth": 2
+    },
+    {
+      "id": "webshop.wishlist",
+      "depth": 2
+    },
+    {
+      "id": "webshop.checkout",
+      "depth": 2
+    },
+    {
+      "id": "webshop.checkout.address",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.review",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.payment",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.processing",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.success",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.error",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.goodbye",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.stuck",
+      "depth": 3
+    }
+  ],
+  "cycles": [
+    [
+      "webshop.browse",
+      "webshop.browse"
+    ],
+    [
+      "webshop.browse",
+      "webshop.basket",
+      "webshop.browse"
+    ],
+    [
+      "webshop.checkout.processing",
+      "webshop.checkout.error",
+      "webshop.checkout.processing"
+    ],
+    [
+      "webshop.checkout.address",
+      "webshop.checkout.review",
+      "webshop.checkout.address"
+    ]
+  ]
+}

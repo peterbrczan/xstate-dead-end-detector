@@ -8,6 +8,7 @@
     "start": "node index.js",
     "test": "vitest run",
     "test:watch": "vitest",
+    "analyze": "vitest run test/machine-analysis",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

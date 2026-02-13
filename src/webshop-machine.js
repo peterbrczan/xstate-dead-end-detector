@@ -49,17 +49,30 @@ export const webshopMachine = createMachine({
         },
       },
     },
+    // UNREACHABLE: No transition from any state leads here
+    wishlist: {},
     checkout: {
       initial: 'address',
       states: {
         address: {
           on: {
             next: 'payment',
+            // LOOP: address <-> review creates a cycle
+            review: 'review',
+          },
+        },
+        // LOOP: address <-> review creates a cycle; can iterate indefinitely
+        review: {
+          on: {
+            'edit.address': 'address',
+            next: 'payment',
           },
         },
         payment: {
           on: {
             pay: 'processing',
+            // DEAD END: give.up leads to stuck; stuck has no exits
+            'give.up': 'stuck',
           },
         },
         processing: {
@@ -71,7 +84,8 @@ export const webshopMachine = createMachine({
             onError: {
               target: 'error',
               actions: assign({
-                payError: ({ event }) => event.error?.message ?? 'Payment failed',
+                payError: ({ event }) =>
+                  event.error?.message ?? 'Payment failed',
               }),
             },
           },
@@ -89,6 +103,8 @@ export const webshopMachine = createMachine({
         goodbye: {
           type: 'final',
         },
+        // DEAD END: Reachable (payment -> give.up) but no outgoing transitions
+        stuck: {},
       },
     },
   },

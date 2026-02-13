@@ -54,9 +54,34 @@ describe('webshop machine', () => {
     expect(actor.getSnapshot().value).toBe('browse');
   });
 
+  it('can get stuck in address <-> review loop', () => {
+    const actor = createActor(webshopMachine).start();
+    actor.send({ type: 'add.product', id: 'prod-1', quantity: 1 });
+    actor.send({ type: 'go.to.basket' });
+    actor.send({ type: 'check.out' });
+    actor.send({ type: 'review' });
+    expect(actor.getSnapshot().matches({ checkout: 'review' })).toBe(true);
+    actor.send({ type: 'edit.address' });
+    expect(actor.getSnapshot().matches({ checkout: 'address' })).toBe(true);
+    actor.send({ type: 'review' });
+    actor.send({ type: 'edit.address' });
+    expect(actor.getSnapshot().matches({ checkout: 'address' })).toBe(true);
+  });
+
+  it('can get stuck in checkout.stuck (dead end)', () => {
+    const actor = createActor(webshopMachine).start();
+    actor.send({ type: 'add.product', id: 'prod-1', quantity: 1 });
+    actor.send({ type: 'go.to.basket' });
+    actor.send({ type: 'check.out' });
+    actor.send({ type: 'next' });
+    actor.send({ type: 'give.up' });
+    expect(actor.getSnapshot().matches({ checkout: 'stuck' })).toBe(true);
+    expect(actor.getSnapshot().value).toEqual({ checkout: 'stuck' });
+  });
 
   it('walks full checkout: address → payment → processing → success → goodbye', async () => {
     const actor = createActor(webshopMachine).start();
+    actor.send({ type: 'add.product', id: 'prod-1', quantity: 1 });
     actor.send({ type: 'go.to.basket' });
     actor.send({ type: 'check.out' });
     expect(actor.getSnapshot().matches({ checkout: 'address' })).toBe(true);
