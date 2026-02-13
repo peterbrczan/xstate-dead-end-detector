@@ -34,13 +34,19 @@ export const webshopMachine = createMachine({
             items: ({ context, event }) => addProductToItems(context, event),
           }),
         },
-        'go.to.basket': 'basket',
+        'go.to.basket': {
+          target: 'basket',
+          guard: ({ context }) => context.items.length > 0,
+        },
       },
     },
     basket: {
       on: {
         back: 'browse',
-        'check.out': 'checkout',
+        'check.out': {
+          target: 'checkout',
+          guard: ({ context }) => context.items.length > 0,
+        },
       },
     },
     checkout: {

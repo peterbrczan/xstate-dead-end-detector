@@ -42,10 +42,18 @@ describe('webshop machine', () => {
 
   it('transitions basket → browse on back', () => {
     const actor = createActor(webshopMachine).start();
+    actor.send({ type: 'add.product', id: 'prod-1', quantity: 1 });
     actor.send({ type: 'go.to.basket' });
     actor.send({ type: 'back' });
     expect(actor.getSnapshot().value).toBe('browse');
   });
+
+  it('does not go to basket when cart is empty', () => {
+    const actor = createActor(webshopMachine).start();
+    actor.send({ type: 'go.to.basket' });
+    expect(actor.getSnapshot().value).toBe('browse');
+  });
+
 
   it('walks full checkout: address → payment → processing → success → goodbye', async () => {
     const actor = createActor(webshopMachine).start();
