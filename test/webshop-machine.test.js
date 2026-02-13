@@ -37,7 +37,7 @@ describe('webshop machine', () => {
     actor.send({ type: 'go.to.basket' });
     expect(actor.getSnapshot().value).toBe('basket');
     actor.send({ type: 'check.out' });
-    expect(actor.getSnapshot().value).toBe('checkout');
+    expect(actor.getSnapshot().matches({ checkout: 'address' })).toBe(true);
   });
 
   it('transitions basket → browse on back', () => {
@@ -45,5 +45,24 @@ describe('webshop machine', () => {
     actor.send({ type: 'go.to.basket' });
     actor.send({ type: 'back' });
     expect(actor.getSnapshot().value).toBe('browse');
+  });
+
+  it('walks full checkout: address → payment → processing → success → goodbye', async () => {
+    const actor = createActor(webshopMachine).start();
+    actor.send({ type: 'go.to.basket' });
+    actor.send({ type: 'check.out' });
+    expect(actor.getSnapshot().matches({ checkout: 'address' })).toBe(true);
+
+    actor.send({ type: 'next' });
+    expect(actor.getSnapshot().matches({ checkout: 'payment' })).toBe(true);
+
+    actor.send({ type: 'pay' });
+    expect(actor.getSnapshot().matches({ checkout: 'processing' })).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 100));
+    expect(actor.getSnapshot().matches({ checkout: 'success' })).toBe(true);
+
+    actor.send({ type: 'done' });
+    expect(actor.getSnapshot().matches({ checkout: 'goodbye' })).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { createMachine, assign } from 'xstate';
+import { createMachine, assign, fromPromise } from 'xstate';
 
 function addProductToItems(context, event) {
   const items = [...(context.items || [])];
@@ -11,10 +11,19 @@ function addProductToItems(context, event) {
   return items;
 }
 
+const mockPayApi = fromPromise(async ({ input }) => {
+  await new Promise((r) => setTimeout(r, 50));
+  if (input.forceError) {
+    throw new Error('Payment failed');
+  }
+  return { orderId: `order-${Date.now()}` };
+});
+
 export const webshopMachine = createMachine({
   id: 'webshop',
   context: {
     items: [],
+    payError: null,
   },
   initial: 'browse',
   states: {
@@ -34,6 +43,47 @@ export const webshopMachine = createMachine({
         'check.out': 'checkout',
       },
     },
-    checkout: {},
+    checkout: {
+      initial: 'address',
+      states: {
+        address: {
+          on: {
+            next: 'payment',
+          },
+        },
+        payment: {
+          on: {
+            pay: 'processing',
+          },
+        },
+        processing: {
+          invoke: {
+            id: 'payApi',
+            src: mockPayApi,
+            input: () => ({ forceError: false }),
+            onDone: 'success',
+            onError: {
+              target: 'error',
+              actions: assign({
+                payError: ({ event }) => event.error?.message ?? 'Payment failed',
+              }),
+            },
+          },
+        },
+        success: {
+          on: {
+            done: 'goodbye',
+          },
+        },
+        error: {
+          on: {
+            retry: 'processing',
+          },
+        },
+        goodbye: {
+          type: 'final',
+        },
+      },
+    },
   },
 });

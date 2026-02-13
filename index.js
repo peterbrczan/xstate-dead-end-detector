@@ -24,4 +24,24 @@ console.log('After adding products:', webshopActor.getSnapshot().context.items);
 
 webshopActor.send({ type: 'go.to.basket' });
 webshopActor.send({ type: 'check.out' });
-console.log('After check.out:', webshopActor.getSnapshot().value);
+console.log('Checkout sub-state:', webshopActor.getSnapshot().value);
+
+webshopActor.send({ type: 'next' });
+console.log('After next (payment):', webshopActor.getSnapshot().value);
+
+webshopActor.send({ type: 'pay' });
+console.log('After pay (processing):', webshopActor.getSnapshot().value);
+
+webshopActor.subscribe({
+  next(snapshot) {
+    if (snapshot.matches({ checkout: 'success' })) {
+      console.log('API success, in success state');
+      webshopActor.send({ type: 'done' });
+    }
+    if (snapshot.matches({ checkout: 'goodbye' })) {
+      console.log('Goodbye!', snapshot.value);
+    }
+  },
+});
+
+setTimeout(() => {}, 200);
