@@ -1,28 +1,21 @@
 import { writeFileSync } from 'node:fs';
 import { createActor } from 'xstate';
 import { getStateNodes, toDirectedGraph } from 'xstate/graph';
-import { describe, it, expect } from 'vitest';
-import { webshopMachine } from '../src/webshop-machine.js';
 
-const REPORT_PATH = new URL(
-  '../machine-analysis-report.json',
-  import.meta.url
-).pathname.replace(/^\/([A-Z]:)/, '$1');
-
-function stateValueToNodeIds(value) {
+function stateValueToNodeIds(value, rootId = '') {
   const ids = [];
-  function walk(val, prefix = 'webshop') {
+  function walk(val, prefix) {
     if (typeof val === 'string') {
-      ids.push(prefix + '.' + val);
+      ids.push(prefix ? prefix + '.' + val : val);
     } else if (val && typeof val === 'object') {
       for (const [k, v] of Object.entries(val)) {
-        const nextPrefix = prefix + '.' + k;
+        const nextPrefix = prefix ? prefix + '.' + k : k;
         ids.push(nextPrefix);
         walk(v, nextPrefix);
       }
     }
   }
-  walk(value);
+  walk(value, rootId || undefined);
   return [...new Set(ids)];
 }
 
@@ -34,13 +27,14 @@ function collectAllNodes(graph) {
   return nodes;
 }
 
-function findUnreachableStates(machine) {
+export function findUnreachableStates(machine) {
   const graph = toDirectedGraph(machine);
   const nodes = collectAllNodes(graph);
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const rootId = graph.id || '';
 
   const initialSnapshot = createActor(machine).start().getSnapshot();
-  const initialIds = stateValueToNodeIds(initialSnapshot.value);
+  const initialIds = stateValueToNodeIds(initialSnapshot.value, rootId);
   const reachable = new Set();
   const queue = initialIds.map((id) => nodeMap.get(id)).filter(Boolean);
 
@@ -68,13 +62,36 @@ function findUnreachableStates(machine) {
     }
   }
 
-  const rootId = graph.id;
   return nodes
     .filter((n) => n.id && n.id !== rootId && !reachable.has(n.id))
     .map((n) => n.id);
 }
 
-function findDeadEndStates(machine) {
+export function findStatesWithListenersButNoIncoming(machine) {
+  const unreachable = findUnreachableStates(machine);
+  const unreachableSet = new Set(unreachable);
+
+  const graph = toDirectedGraph(machine);
+  const nodes = collectAllNodes(graph);
+
+  const orphanedWithListeners = [];
+  for (const node of nodes) {
+    if (!node.id || !unreachableSet.has(node.id)) continue;
+    const hasListeners = (node.edges || []).length > 0;
+    if (!hasListeners) continue;
+
+    const listenedEvents = (node.edges || []).map(
+      (e) => e.transition?.eventType || e.label?.text
+    );
+    orphanedWithListeners.push({
+      id: node.id,
+      listenedEvents: [...new Set(listenedEvents)].filter(Boolean),
+    });
+  }
+  return orphanedWithListeners;
+}
+
+export function findDeadEndStates(machine) {
   const graph = toDirectedGraph(machine);
   const nodes = collectAllNodes(graph);
   const deadEnds = [];
@@ -91,7 +108,7 @@ function findDeadEndStates(machine) {
   return deadEnds;
 }
 
-function findNestedStates(machine) {
+export function findNestedStates(machine) {
   const root = machine.root || machine;
   const nodes = getStateNodes(root);
   const nested = nodes.filter((n) => (n.id || '').includes('.'));
@@ -101,7 +118,7 @@ function findNestedStates(machine) {
   }));
 }
 
-function findCycles(machine) {
+export function findCycles(machine) {
   const graph = toDirectedGraph(machine);
   const nodes = collectAllNodes(graph);
   const idToTargets = new Map();
@@ -167,14 +184,17 @@ function findCycles(machine) {
   return cycles;
 }
 
-function analyzeAndReport(machine, options = {}) {
+export function analyzeAndReport(machine, options = {}) {
   const unreachable = findUnreachableStates(machine);
+  const statesWithListenersButNoIncoming =
+    findStatesWithListenersButNoIncoming(machine);
   const deadEnds = findDeadEndStates(machine);
   const nested = findNestedStates(machine);
   const cycles = findCycles(machine);
 
   const report = {
     unreachable,
+    statesWithListenersButNoIncoming,
     deadEnds,
     nested,
     cycles,
@@ -182,30 +202,22 @@ function analyzeAndReport(machine, options = {}) {
 
   console.log('\n--- Machine analysis report ---');
   console.log('Unreachable state nodes:', unreachable);
+  console.log(
+    'States with event listeners but no incoming transitions (orphaned):',
+    statesWithListenersButNoIncoming
+  );
   console.log('Dead-end (stuck) state nodes:', deadEnds);
   console.log('Nested state nodes:', nested);
   console.log('Loop (cycle) state nodes:', cycles);
   console.log('--------------------------------\n');
 
   if (options.writeToFile) {
-    writeFileSync(
-      REPORT_PATH,
-      JSON.stringify(report, null, 2),
-      'utf-8'
-    );
+    const path =
+      options.reportPath ??
+      new URL('../machine-analysis-report.json', import.meta.url)
+        .pathname.replace(/^\/([A-Z]:)/, '$1');
+    writeFileSync(path, JSON.stringify(report, null, 2), 'utf-8');
   }
 
   return report;
 }
-
-describe('machine analysis', () => {
-  it('reports and writes all unreachable, dead-end, nested, and loop state nodes', () => {
-    const report = analyzeAndReport(webshopMachine, { writeToFile: true });
-
-    expect(report.unreachable).toContain('webshop.wishlist');
-    expect(report.deadEnds).toContain('webshop.checkout.stuck');
-    expect(report.nested.map((n) => n.id)).toContain('webshop.checkout.address');
-    expect(report.cycles.length).toBeGreaterThan(0);
-    expect(report.cycles.some((c) => c.some((id) => id.includes('address')))).toBe(true);
-  });
-});
