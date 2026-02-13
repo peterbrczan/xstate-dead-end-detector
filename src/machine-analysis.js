@@ -2,22 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { createActor } from 'xstate';
 import { getStateNodes, toDirectedGraph } from 'xstate/graph';
 
-function stateValueToNodeIds(value, rootId = '') {
-  const ids = [];
-  function walk(val, prefix) {
-    if (typeof val === 'string') {
-      ids.push(prefix ? prefix + '.' + val : val);
-    } else if (val && typeof val === 'object') {
-      for (const [k, v] of Object.entries(val)) {
-        const nextPrefix = prefix ? prefix + '.' + k : k;
-        ids.push(nextPrefix);
-        walk(v, nextPrefix);
-      }
-    }
-  }
-  walk(value, rootId || undefined);
-  return [...new Set(ids)];
-}
+// --- Graph helpers ---
 
 function collectAllNodes(graph) {
   const nodes = [graph];
@@ -27,14 +12,79 @@ function collectAllNodes(graph) {
   return nodes;
 }
 
-export function findUnreachableStates(machine) {
+function flattenStateValueToIds(value, prefix) {
+  const ids = [];
+  function walk(val, p) {
+    if (typeof val === 'string') {
+      ids.push(p ? p + '.' + val : val);
+    } else if (val && typeof val === 'object') {
+      for (const [k, v] of Object.entries(val)) {
+        const nextPrefix = p ? p + '.' + k : k;
+        ids.push(nextPrefix);
+        walk(v, nextPrefix);
+      }
+    }
+  }
+  walk(value, prefix || undefined);
+  return [...new Set(ids)];
+}
+
+function buildGraphContext(machine) {
   const graph = toDirectedGraph(machine);
   const nodes = collectAllNodes(graph);
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
   const rootId = graph.id || '';
+  return { graph, nodes, nodeMap, rootId };
+}
 
-  const initialSnapshot = createActor(machine).start().getSnapshot();
-  const initialIds = stateValueToNodeIds(initialSnapshot.value, rootId);
+function getInitialStateIds(machine, rootId) {
+  const snapshot = createActor(machine).start().getSnapshot();
+  return flattenStateValueToIds(snapshot.value, rootId);
+}
+
+function getInitialChildNode(compoundNode) {
+  if (!compoundNode.children?.length) return null;
+  const initKey =
+    compoundNode.stateNode?.config?.initial ??
+    compoundNode.stateNode?.initial?.target?.[0]?.key;
+  return compoundNode.children.find(
+    (c) =>
+      c.stateNode?.key === initKey ||
+      c.id?.endsWith('.' + initKey)
+  ) ?? null;
+}
+
+function getOutgoingTargetIds(node) {
+  return (node.edges || [])
+    .map((e) => e.target?.id)
+    .filter(Boolean);
+}
+
+function getListenedEvents(node) {
+  const events = (node.edges || []).map(
+    (e) => e.transition?.eventType || e.label?.text
+  );
+  return [...new Set(events)].filter(Boolean);
+}
+
+function hasOutgoingTransitions(node) {
+  const hasEdges = (node.edges || []).length > 0;
+  const hasChildEdges = (node.children || []).some(
+    (c) => (c.edges || []).length > 0
+  );
+  return hasEdges || hasChildEdges;
+}
+
+// --- Analysis functions ---
+
+/**
+ * Finds state nodes that cannot be reached from the initial state.
+ * @param { import('xstate').Machine } machine
+ * @returns { string[] } State node IDs
+ */
+export function findUnreachableStates(machine) {
+  const { nodes, nodeMap, rootId } = buildGraphContext(machine);
+  const initialIds = getInitialStateIds(machine, rootId);
   const reachable = new Set();
   const queue = initialIds.map((id) => nodeMap.get(id)).filter(Boolean);
 
@@ -43,22 +93,12 @@ export function findUnreachableStates(machine) {
     if (!node?.id || reachable.has(node.id)) continue;
     reachable.add(node.id);
 
-    if (node.children?.length) {
-      const initKey =
-        node.stateNode?.config?.initial ??
-        node.stateNode?.initial?.target?.[0]?.key;
-      const initChild = node.children.find(
-        (c) =>
-          c.stateNode?.key === initKey || c.id?.endsWith('.' + initKey)
-      );
-      if (initChild) queue.push(initChild);
-    }
-    for (const edge of node.edges || []) {
-      const target = edge.target;
-      if (target?.id) {
-        const targetNode = nodeMap.get(target.id);
-        if (targetNode) queue.push(targetNode);
-      }
+    const initChild = getInitialChildNode(node);
+    if (initChild) queue.push(initChild);
+
+    for (const targetId of getOutgoingTargetIds(node)) {
+      const targetNode = nodeMap.get(targetId);
+      if (targetNode) queue.push(targetNode);
     }
   }
 
@@ -67,47 +107,45 @@ export function findUnreachableStates(machine) {
     .map((n) => n.id);
 }
 
+/**
+ * Finds unreachable state nodes that have event listeners (orphaned).
+ * @param { import('xstate').Machine } machine
+ * @returns { { id: string, listenedEvents: string[] }[] }
+ */
 export function findStatesWithListenersButNoIncoming(machine) {
   const unreachable = findUnreachableStates(machine);
   const unreachableSet = new Set(unreachable);
+  const { nodes } = buildGraphContext(machine);
 
-  const graph = toDirectedGraph(machine);
-  const nodes = collectAllNodes(graph);
-
-  const orphanedWithListeners = [];
-  for (const node of nodes) {
-    if (!node.id || !unreachableSet.has(node.id)) continue;
-    const hasListeners = (node.edges || []).length > 0;
-    if (!hasListeners) continue;
-
-    const listenedEvents = (node.edges || []).map(
-      (e) => e.transition?.eventType || e.label?.text
-    );
-    orphanedWithListeners.push({
-      id: node.id,
-      listenedEvents: [...new Set(listenedEvents)].filter(Boolean),
-    });
-  }
-  return orphanedWithListeners;
+  return nodes
+    .filter((n) => n.id && unreachableSet.has(n.id))
+    .filter((n) => (n.edges || []).length > 0)
+    .map((n) => ({
+      id: n.id,
+      listenedEvents: getListenedEvents(n),
+    }));
 }
 
+/**
+ * Finds state nodes that have no outgoing transitions (dead ends).
+ * @param { import('xstate').Machine } machine
+ * @returns { string[] } State node IDs
+ */
 export function findDeadEndStates(machine) {
-  const graph = toDirectedGraph(machine);
-  const nodes = collectAllNodes(graph);
-  const deadEnds = [];
-  for (const node of nodes) {
-    const isFinal = node.stateNode?.type === 'final';
-    const hasOutgoing = (node.edges || []).length > 0;
-    const hasChildTransitions = (node.children || []).some(
-      (c) => (c.edges || []).length > 0
-    );
-    if (!isFinal && !hasOutgoing && !hasChildTransitions) {
-      deadEnds.push(node.id);
-    }
-  }
-  return deadEnds;
+  const { nodes } = buildGraphContext(machine);
+  return nodes
+    .filter((n) => {
+      const isFinal = n.stateNode?.type === 'final';
+      return !isFinal && !hasOutgoingTransitions(n);
+    })
+    .map((n) => n.id);
 }
 
+/**
+ * Finds nested state nodes (IDs containing a dot).
+ * @param { import('xstate').Machine } machine
+ * @returns { { id: string, depth: number }[] }
+ */
 export function findNestedStates(machine) {
   const root = machine.root || machine;
   const nodes = getStateNodes(root);
@@ -118,18 +156,22 @@ export function findNestedStates(machine) {
   }));
 }
 
+/**
+ * Finds cycles (loops) in the state machine graph.
+ * @param { import('xstate').Machine } machine
+ * @returns { string[][] } Arrays of state node IDs forming cycles
+ */
 export function findCycles(machine) {
-  const graph = toDirectedGraph(machine);
-  const nodes = collectAllNodes(graph);
+  const { nodes } = buildGraphContext(machine);
   const idToTargets = new Map();
-
   for (const node of nodes) {
-    const targets = (node.edges || []).map((e) => e.target?.id).filter(Boolean);
-    if (targets.length) {
-      idToTargets.set(node.id, targets);
-    }
+    const targets = getOutgoingTargetIds(node);
+    if (targets.length) idToTargets.set(node.id, targets);
   }
+  return findCyclesInGraph(idToTargets);
+}
 
+function findCyclesInGraph(idToTargets) {
   const cycles = [];
   const visited = new Set();
   const recStack = new Set();
@@ -177,13 +219,19 @@ export function findCycles(machine) {
   }
 
   for (const nodeId of idToTargets.keys()) {
-    if (!visited.has(nodeId)) {
-      dfs(nodeId);
-    }
+    if (!visited.has(nodeId)) dfs(nodeId);
   }
   return cycles;
 }
 
+// --- Report ---
+
+/**
+ * Runs all analyses and logs a report. Optionally writes to a JSON file.
+ * @param { import('xstate').Machine } machine
+ * @param { { writeToFile?: boolean, reportPath?: string } } options
+ * @returns { object } The analysis report object
+ */
 export function analyzeAndReport(machine, options = {}) {
   const unreachable = findUnreachableStates(machine);
   const statesWithListenersButNoIncoming =

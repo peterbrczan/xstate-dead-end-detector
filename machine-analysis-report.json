@@ -1,22 +1,114 @@
 {
-  "unreachable": [],
-  "statesWithListenersButNoIncoming": [],
-  "deadEnds": [],
+  "unreachable": [
+    "webshop.wishlist",
+    "webshop.wishlist.viewing",
+    "webshop.wishlist.confirming"
+  ],
+  "statesWithListenersButNoIncoming": [
+    {
+      "id": "webshop.wishlist.viewing",
+      "listenedEvents": [
+        "add.to.wishlist",
+        "remove.from.wishlist",
+        "move.to.basket"
+      ]
+    },
+    {
+      "id": "webshop.wishlist.confirming",
+      "listenedEvents": [
+        "back"
+      ]
+    }
+  ],
+  "deadEnds": [
+    "webshop.checkout.stuck"
+  ],
   "nested": [
     {
-      "id": "toggle.inactive",
+      "id": "webshop.browse",
       "depth": 2
     },
     {
-      "id": "toggle.active",
+      "id": "webshop.basket",
       "depth": 2
+    },
+    {
+      "id": "webshop.wishlist",
+      "depth": 2
+    },
+    {
+      "id": "webshop.wishlist.viewing",
+      "depth": 3
+    },
+    {
+      "id": "webshop.wishlist.confirming",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout",
+      "depth": 2
+    },
+    {
+      "id": "webshop.checkout.address",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.review",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.payment",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.processing",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.success",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.error",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.goodbye",
+      "depth": 3
+    },
+    {
+      "id": "webshop.checkout.stuck",
+      "depth": 3
     }
   ],
   "cycles": [
     [
-      "toggle.inactive",
-      "toggle.active",
-      "toggle.inactive"
+      "webshop.browse",
+      "webshop.browse"
+    ],
+    [
+      "webshop.browse",
+      "webshop.basket",
+      "webshop.browse"
+    ],
+    [
+      "webshop.wishlist.viewing",
+      "webshop.wishlist.viewing"
+    ],
+    [
+      "webshop.wishlist.viewing",
+      "webshop.wishlist.confirming",
+      "webshop.wishlist.viewing"
+    ],
+    [
+      "webshop.checkout.processing",
+      "webshop.checkout.error",
+      "webshop.checkout.processing"
+    ],
+    [
+      "webshop.checkout.address",
+      "webshop.checkout.review",
+      "webshop.checkout.address"
     ]
   ]
 }
